@@ -104,6 +104,14 @@ type CounterTicket =
         outcome: "win" | "loss" | "push";
         stake?: number;
         decimal?: number;
+        // Game facts for the parlay explainer (see parlayExplainer.ts).
+        opp?: string;
+        pf?: number | null;
+        pa?: number | null;
+        ot?: boolean;
+        record?: string | null;
+        win_prob?: number | null;
+        spread?: number | null;
       }>;
       stake: number;
       combined: number;

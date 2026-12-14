@@ -151,15 +151,22 @@ export async function GET() {
         }
       | {
           kind: "parlay";
-          // Per-leg stake + odds are safe to expose: this ticket only exists
-          // here once every leg is final. The slip explainer needs them to
-          // show the stake split and price the straight-bet alternative.
+          // Per-leg stake, odds and game facts are safe to expose: this ticket
+          // only exists here once every leg is final. The parlay explainer
+          // reads them to write a line about how each game actually went.
           legs: Array<{
             game: string;
             team: string;
             outcome: "win" | "loss" | "push";
             stake: number;
             decimal: number;
+            opp: string;
+            pf: number | null; // picked team's final score
+            pa: number | null; // opponent's final score
+            ot: boolean;
+            record: string | null; // picked team's record, e.g. "3-9"
+            win_prob: number | null; // picked team's pregame %, vig-removed
+            spread: number | null; // picked team's line; negative = favored
           }>;
           stake: number;
           combined: number;
@@ -230,13 +237,27 @@ export async function GET() {
           net += points;
           settled.push({
             kind: "parlay",
-            legs: legOutcomes.map((l) => ({
-              game: label(l.r.game_id),
-              team: l.r.picked_team,
-              outcome: l.outcome as "win" | "loss" | "push",
-              stake: l.r.confidence,
-              decimal: l.r.bet_decimal ?? 1,
-            })),
+            legs: legOutcomes.map((l) => {
+              const g = gameByIdF.get(l.r.game_id);
+              const isHome = g ? l.r.picked_team === g.home.abbr : false;
+              const mine = g ? (isHome ? g.home : g.away) : null;
+              const theirs = g ? (isHome ? g.away : g.home) : null;
+              const homeSpread = g?.odds?.spread ?? null; // home-relative
+              return {
+                game: label(l.r.game_id),
+                team: l.r.picked_team,
+                outcome: l.outcome as "win" | "loss" | "push",
+                stake: l.r.confidence,
+                decimal: l.r.bet_decimal ?? 1,
+                opp: theirs?.abbr ?? "?",
+                pf: mine?.score ?? null,
+                pa: theirs?.score ?? null,
+                ot: /OT/.test(g?.status_detail ?? ""),
+                record: mine?.record ?? null,
+                win_prob: g ? (isHome ? g.home_win_prob : g.away_win_prob) : null,
+                spread: homeSpread === null ? null : isHome ? homeSpread : -homeSpread,
+              };
+            }),
             stake,
             combined: Math.round(combined * 100) / 100,
             status: anyLoss ? "busted" : "won",
