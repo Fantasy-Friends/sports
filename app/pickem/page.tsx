@@ -7,7 +7,7 @@ import PickemOnboarding from "@/components/PickemOnboarding";
 import { getErrorMessage } from "@/lib/error";
 import type { NflGame, NflWeek } from "@/lib/nfl";
 import { TeamHelmet } from "./helmets";
-import { explainSlip } from "./slipExplainer";
+import { explainParlay } from "./parlayExplainer";
 import { teamColor } from "./teamColors";
 import "./tecmo.css";
 
@@ -989,9 +989,10 @@ function ScoreboardView({ board }: { board: BoardData | null }) {
 }
 
 
-// The week's settled bet slips. Each slip has an ⓘ that unfolds a walkthrough
-// of exactly how it scored (see slipExplainer.ts) — one open at a time, so the
-// counter doesn't turn into a wall of lectures.
+// The week's settled bet slips. Each parlay has an ⓘ that unfolds a short
+// walkthrough of how it scored (see parlayExplainer.ts) — one open at a time,
+// so the counter doesn't turn into a wall of lectures. Straight bets don't get
+// one: their slip line already is the whole explanation.
 function CounterSection({ counter, week }: { counter: CounterPlayer[]; week: number }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
 
@@ -1017,12 +1018,13 @@ function CounterSection({ counter, week }: { counter: CounterPlayer[]; week: num
             <div className="mt-1 space-y-0.5">
               {pl.settled.map((t, i) => {
                 const key = `${pl.display_name}:${i}`;
-                const open = openKey === key;
-                const explanation = open ? explainSlip(t, pl.display_name) : null;
+                const open = t.kind === "parlay" && openKey === key;
+                const explanation = t.kind === "parlay" && open ? explainParlay(t, pl.display_name) : null;
                 return (
                   <div key={key}>
-                    {/* Description wraps inside its own column; points + ⓘ stay
-                        pinned right instead of dropping to a line of their own. */}
+                    {/* Description wraps inside its own column; points (+ ⓘ on a
+                        parlay) stay pinned right instead of dropping to a line of
+                        their own. */}
                     <div className="flex items-baseline justify-between gap-x-2">
                       <span className="tc-dim min-w-0">
                         {t.kind === "bet" ? (
@@ -1052,16 +1054,18 @@ function CounterSection({ counter, week }: { counter: CounterPlayer[]; week: num
                         >
                           {t.points > 0 ? "+" : ""}{t.points}
                         </span>
-                        <button
-                          type="button"
-                          className={`tc-info${open ? " tc-info--open" : ""}`}
-                          aria-expanded={open}
-                          aria-label={`Explain ${pl.display_name}'s ${t.kind === "bet" ? `${t.team} bet` : "parlay"}`}
-                          title="How did this slip score?"
-                          onClick={() => setOpenKey(open ? null : key)}
-                        >
-                          i
-                        </button>
+                        {t.kind === "parlay" && (
+                          <button
+                            type="button"
+                            className={`tc-info${open ? " tc-info--open" : ""}`}
+                            aria-expanded={open}
+                            aria-label={`Explain ${pl.display_name}'s parlay`}
+                            title="How did this parlay score?"
+                            onClick={() => setOpenKey(open ? null : key)}
+                          >
+                            i
+                          </button>
+                        )}
                       </span>
                     </div>
                     {explanation && (
@@ -1088,8 +1092,8 @@ function CounterSection({ counter, week }: { counter: CounterPlayer[]; week: num
       <p className="tc-dim mt-2 text-xs">
         Slips flip face-up only when the whole ticket is settled — a bet at its game&rsquo;s
         final, a parlay when every leg is final. Until then: nothing. Tap{" "}
-        <span className="tc-info tc-info--inline" aria-hidden="true">i</span> on any slip for the
-        full explanation, whether you asked for it or not.
+        <span className="tc-info tc-info--inline" aria-hidden="true">i</span> on a parlay for an
+        explanation, whether you asked for one or not.
       </p>
     </section>
   );
