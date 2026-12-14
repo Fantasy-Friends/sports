@@ -7,6 +7,7 @@ import PickemOnboarding from "@/components/PickemOnboarding";
 import { getErrorMessage } from "@/lib/error";
 import type { NflGame, NflWeek } from "@/lib/nfl";
 import { TeamHelmet } from "./helmets";
+import { explainSlip } from "./slipExplainer";
 import { teamColor } from "./teamColors";
 import "./tecmo.css";
 
@@ -97,7 +98,13 @@ type CounterTicket =
     }
   | {
       kind: "parlay";
-      legs: Array<{ game: string; team: string; outcome: "win" | "loss" | "push" }>;
+      legs: Array<{
+        game: string;
+        team: string;
+        outcome: "win" | "loss" | "push";
+        stake?: number;
+        decimal?: number;
+      }>;
       stake: number;
       combined: number;
       status: "won" | "busted";
@@ -933,78 +940,7 @@ function ScoreboardView({ board }: { board: BoardData | null }) {
       })()}
 
       {/* Meet me at the counter — the week's bet slips, face-down until settled */}
-      {counter.length > 0 && (
-        <section className="tc-panel">
-          <div className="tc-label">🎟️ Meet me at the counter · Wk {featured_week}</div>
-          <div className="tc-body mt-2 space-y-3">
-            {counter.map((pl) => (
-              <div key={pl.display_name} className="border-t-2 border-dashed pt-2 first:border-t-0 first:pt-0" style={{ borderColor: "#2a3a6a" }}>
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="tc-yellow">{pl.display_name}</span>
-                  {pl.settled.length > 0 ? (
-                    <span
-                      className="tabular-nums"
-                      style={{ color: pl.net > 0 ? GREEN : pl.net < 0 ? RED : undefined }}
-                    >
-                      {pl.net > 0 ? "+" : ""}{pl.net} pts
-                    </span>
-                  ) : (
-                    <span className="tc-dim text-xs">no action settled yet</span>
-                  )}
-                </div>
-                <div className="mt-1 space-y-0.5">
-                  {pl.settled.map((t, i) =>
-                    t.kind === "bet" ? (
-                      <div key={i} className="flex flex-wrap items-baseline justify-between gap-x-2">
-                        <span className="tc-dim">
-                          💰 {t.team} <span className="text-xs">({t.game})</span> · {t.decimal.toFixed(2)}x · stake {t.stake}
-                          {t.outcome === "push" ? " · PUSH" : ""}
-                        </span>
-                        <span
-                          className="tabular-nums"
-                          style={{ color: t.points > 0 ? GREEN : t.points < 0 ? RED : undefined }}
-                        >
-                          {t.points > 0 ? "+" : ""}{t.points}
-                        </span>
-                      </div>
-                    ) : (
-                      <div key={i} className="flex flex-wrap items-baseline justify-between gap-x-2">
-                        <span className="tc-dim">
-                          🎰{" "}
-                          {t.legs.map((l, j) => (
-                            <span key={j}>
-                              {j > 0 ? " + " : ""}
-                              {l.team}
-                              {l.outcome === "win" ? "✓" : l.outcome === "loss" ? "✗" : "·"}
-                            </span>
-                          ))}{" "}
-                          · {t.combined.toFixed(2)}x · stake {t.stake}
-                          {t.status === "busted" ? " · BUSTED" : " · CASHED"}
-                        </span>
-                        <span
-                          className="tabular-nums"
-                          style={{ color: t.points > 0 ? GREEN : RED }}
-                        >
-                          {t.points > 0 ? "+" : ""}{t.points}
-                        </span>
-                      </div>
-                    ),
-                  )}
-                  {pl.pending > 0 && (
-                    <div className="tc-dim">
-                      🎫 {pl.pending} ticket{pl.pending === 1 ? "" : "s"} face-down — settles when the games do
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="tc-dim mt-2 text-xs">
-            Slips flip face-up only when the whole ticket is settled — a bet at its game&rsquo;s
-            final, a parlay when every leg is final. Until then: nothing.
-          </p>
-        </section>
-      )}
+      {counter.length > 0 && <CounterSection counter={counter} week={featured_week} />}
 
       {/* Season leaderboard */}
       <section className="tc-panel">
@@ -1052,6 +988,112 @@ function ScoreboardView({ board }: { board: BoardData | null }) {
   );
 }
 
+
+// The week's settled bet slips. Each slip has an ⓘ that unfolds a walkthrough
+// of exactly how it scored (see slipExplainer.ts) — one open at a time, so the
+// counter doesn't turn into a wall of lectures.
+function CounterSection({ counter, week }: { counter: CounterPlayer[]; week: number }) {
+  const [openKey, setOpenKey] = useState<string | null>(null);
+
+  return (
+    <section className="tc-panel">
+      <div className="tc-label">🎟️ Meet me at the counter · Wk {week}</div>
+      <div className="tc-body mt-2 space-y-3">
+        {counter.map((pl) => (
+          <div key={pl.display_name} className="border-t-2 border-dashed pt-2 first:border-t-0 first:pt-0" style={{ borderColor: "#2a3a6a" }}>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="tc-yellow">{pl.display_name}</span>
+              {pl.settled.length > 0 ? (
+                <span
+                  className="tabular-nums"
+                  style={{ color: pl.net > 0 ? GREEN : pl.net < 0 ? RED : undefined }}
+                >
+                  {pl.net > 0 ? "+" : ""}{pl.net} pts
+                </span>
+              ) : (
+                <span className="tc-dim text-xs">no action settled yet</span>
+              )}
+            </div>
+            <div className="mt-1 space-y-0.5">
+              {pl.settled.map((t, i) => {
+                const key = `${pl.display_name}:${i}`;
+                const open = openKey === key;
+                const explanation = open ? explainSlip(t, pl.display_name) : null;
+                return (
+                  <div key={key}>
+                    {/* Description wraps inside its own column; points + ⓘ stay
+                        pinned right instead of dropping to a line of their own. */}
+                    <div className="flex items-baseline justify-between gap-x-2">
+                      <span className="tc-dim min-w-0">
+                        {t.kind === "bet" ? (
+                          <>
+                            💰 {t.team} <span className="text-xs">({t.game})</span> · {t.decimal.toFixed(2)}x{" ·\u00a0stake\u00a0"}{t.stake}
+                            {t.outcome === "push" ? " · PUSH" : ""}
+                          </>
+                        ) : (
+                          <>
+                            🎰{" "}
+                            {t.legs.map((l, j) => (
+                              <span key={j}>
+                                {j > 0 ? " + " : ""}
+                                {l.team}
+                                {l.outcome === "win" ? "✓" : l.outcome === "loss" ? "✗" : "·"}
+                              </span>
+                            ))}{" "}
+                            · {t.combined.toFixed(2)}x{" ·\u00a0stake\u00a0"}{t.stake}
+                            {t.status === "busted" ? " ·\u00a0BUSTED" : " ·\u00a0CASHED"}
+                          </>
+                        )}
+                      </span>
+                      <span className="flex shrink-0 items-baseline gap-2">
+                        <span
+                          className="tabular-nums"
+                          style={{ color: t.points > 0 ? GREEN : t.points < 0 ? RED : undefined }}
+                        >
+                          {t.points > 0 ? "+" : ""}{t.points}
+                        </span>
+                        <button
+                          type="button"
+                          className={`tc-info${open ? " tc-info--open" : ""}`}
+                          aria-expanded={open}
+                          aria-label={`Explain ${pl.display_name}'s ${t.kind === "bet" ? `${t.team} bet` : "parlay"}`}
+                          title="How did this slip score?"
+                          onClick={() => setOpenKey(open ? null : key)}
+                        >
+                          i
+                        </button>
+                      </span>
+                    </div>
+                    {explanation && (
+                      <div className="tc-explain mt-1.5 mb-2">
+                        <div className="tc-label tc-yellow">Explaining it to {pl.display_name}</div>
+                        <p className="mt-1.5 tc-yellow">{explanation.title}</p>
+                        {explanation.lines.map((line, k) => (
+                          <p key={k} className="mt-1.5">{line}</p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {pl.pending > 0 && (
+                <div className="tc-dim">
+                  🎫 {pl.pending} ticket{pl.pending === 1 ? "" : "s"} face-down — settles when the games do
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="tc-dim mt-2 text-xs">
+        Slips flip face-up only when the whole ticket is settled — a bet at its game&rsquo;s
+        final, a parlay when every leg is final. Until then: nothing. Tap{" "}
+        <span className="tc-info tc-info--inline" aria-hidden="true">i</span> on any slip for the
+        full explanation, whether you asked for it or not.
+      </p>
+    </section>
+  );
+}
 
 function GameRevealRow({ game: g }: { game: RevealedGame }) {
   const settled = g.winner !== null;

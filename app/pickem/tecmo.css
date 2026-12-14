@@ -195,6 +195,56 @@
   cursor: not-allowed;
 }
 
+/* ⓘ on a settled bet slip — opens the "let me explain" panel. 24px keeps it
+   a fair thumb target on a phone without crowding the slip's points. */
+.tc-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  font-family: var(--font-pixel), "Press Start 2P", ui-monospace, monospace;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--tc-yellow);
+  background: transparent;
+  border: 2px solid var(--tc-yellow);
+  cursor: pointer;
+}
+.tc-info:hover,
+.tc-info--open {
+  color: var(--tc-ink);
+  background: var(--tc-yellow);
+}
+.tc-info:focus-visible {
+  outline: 2px solid var(--tc-line);
+  outline-offset: 2px;
+}
+/* the non-interactive copy of the button used in help text */
+.tc-info--inline {
+  width: 16px;
+  height: 16px;
+  font-size: 7px;
+  border-width: 1px;
+  vertical-align: middle;
+  cursor: default;
+}
+.tc-info--inline:hover {
+  color: var(--tc-yellow);
+  background: transparent;
+}
+
+/* the explanation itself: a dark slip with a ticket-stub edge */
+.tc-explain {
+  background: var(--tc-bg);
+  border-left: 4px solid var(--tc-yellow);
+  padding: 10px 12px;
+  color: var(--tc-text);
+  font-size: 17px;
+  line-height: 1.25;
+}
+
 /* ── Team select buttons ────────────────────────────────────── */
 .tc-team {
   display: flex;

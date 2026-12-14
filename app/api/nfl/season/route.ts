@@ -151,7 +151,16 @@ export async function GET() {
         }
       | {
           kind: "parlay";
-          legs: Array<{ game: string; team: string; outcome: "win" | "loss" | "push" }>;
+          // Per-leg stake + odds are safe to expose: this ticket only exists
+          // here once every leg is final. The slip explainer needs them to
+          // show the stake split and price the straight-bet alternative.
+          legs: Array<{
+            game: string;
+            team: string;
+            outcome: "win" | "loss" | "push";
+            stake: number;
+            decimal: number;
+          }>;
           stake: number;
           combined: number;
           status: "won" | "busted";
@@ -225,6 +234,8 @@ export async function GET() {
               game: label(l.r.game_id),
               team: l.r.picked_team,
               outcome: l.outcome as "win" | "loss" | "push",
+              stake: l.r.confidence,
+              decimal: l.r.bet_decimal ?? 1,
             })),
             stake,
             combined: Math.round(combined * 100) / 100,
