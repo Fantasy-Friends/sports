@@ -235,6 +235,27 @@
   background: transparent;
 }
 
+/* the verdict rubber-stamp in the corner of a parlay explanation */
+.tc-stamp {
+  font-family: var(--font-pixel), "Press Start 2P", ui-monospace, monospace;
+  font-size: 8px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 4px 6px;
+  border: 2px solid currentColor;
+  transform: rotate(-3deg);
+  white-space: nowrap;
+}
+.tc-stamp--smart {
+  color: var(--tc-green);
+}
+.tc-stamp--dumb {
+  color: var(--tc-red);
+}
+.tc-stamp--meh {
+  color: var(--tc-yellow);
+}
+
 /* the explanation itself: a dark slip with a ticket-stub edge */
 .tc-explain {
   background: var(--tc-bg);

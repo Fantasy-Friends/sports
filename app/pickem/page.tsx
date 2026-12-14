@@ -110,6 +110,7 @@ type CounterTicket =
         pa?: number | null;
         ot?: boolean;
         record?: string | null;
+        opp_record?: string | null;
         win_prob?: number | null;
         spread?: number | null;
       }>;
@@ -1078,7 +1079,12 @@ function CounterSection({ counter, week }: { counter: CounterPlayer[]; week: num
                     </div>
                     {explanation && (
                       <div className="tc-explain mt-1.5 mb-2">
-                        <div className="tc-label tc-yellow">Explaining it to {pl.display_name}</div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="tc-label tc-yellow">Explaining it to {pl.display_name}</span>
+                          <span className={`tc-stamp tc-stamp--${explanation.verdict === "SMART" ? "smart" : explanation.verdict === "DUMB" ? "dumb" : "meh"}`}>
+                            Verdict: {explanation.verdict}
+                          </span>
+                        </div>
                         <p className="mt-1.5 tc-yellow">{explanation.title}</p>
                         {explanation.lines.map((line, k) => (
                           <p key={k} className="mt-1.5">{line}</p>

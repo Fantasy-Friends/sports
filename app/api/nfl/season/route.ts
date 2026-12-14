@@ -165,6 +165,7 @@ export async function GET() {
             pa: number | null; // opponent's final score
             ot: boolean;
             record: string | null; // picked team's record, e.g. "3-9"
+            opp_record: string | null;
             win_prob: number | null; // picked team's pregame %, vig-removed
             spread: number | null; // picked team's line; negative = favored
           }>;
@@ -254,6 +255,7 @@ export async function GET() {
                 pa: theirs?.score ?? null,
                 ot: /OT/.test(g?.status_detail ?? ""),
                 record: mine?.record ?? null,
+                opp_record: theirs?.record ?? null,
                 win_prob: g ? (isHome ? g.home_win_prob : g.away_win_prob) : null,
                 spread: homeSpread === null ? null : isHome ? homeSpread : -homeSpread,
               };
