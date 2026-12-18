@@ -26,7 +26,7 @@ export async function GET(
     const [{ data: events, error: eventsError }, { data: finishes, error: finishesError }] = await Promise.all([
       supabaseAdmin
         .from("events")
-        .select("event_id, slug, name, event_type, tier, status, starts_at, ends_at, group_key")
+        .select("event_id, slug, name, event_type, tier, status, starts_at, ends_at, lock_at, group_key")
         .eq("season_id", season.season_id)
         .order("starts_at", { ascending: true }),
       supabaseAdmin

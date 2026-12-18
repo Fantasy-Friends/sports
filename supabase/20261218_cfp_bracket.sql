@@ -18,7 +18,7 @@ begin
   values (
     v_season_id,
     '2026-cfp-bracket',
-    'College Football Playoff Bracket',
+    'College Football Playoff Bracket 2026–27',
     'bracket-cfp',
     1,
     'open-entry',

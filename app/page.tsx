@@ -35,6 +35,8 @@ type EventRow = {
   status: string;
   starts_at: string | null;
   ends_at: string | null;
+  lock_at?: string | null;
+  group_key?: string | null;
   legacy_pool_id: string | null;
 };
 
@@ -235,6 +237,18 @@ function HomeContent() {
     return upcoming[0] ?? null;
   }, [events, liveEvent, featuredEvent, openEntryEvents, COMING_SOON_SLUGS, HERO_EVENT_SLUG]);
 
+  // During NFL season the Pick'em hero takes over the top of the page, so
+  // surface any other event that's open, locked or live underneath it.
+  const [nowMs] = useState(() => Date.now());
+  const activeSideEvents = useMemo(
+    () =>
+      events
+        .filter((e) => e.group_key !== "nfl-weekly-picks")
+        .filter((e) => e.status === "open-entry" || e.status === "locked" || e.status === "live")
+        .sort((a, b) => ((a.starts_at ?? "") > (b.starts_at ?? "") ? 1 : -1)),
+    [events],
+  );
+
   const topPool = useMemo(
     () =>
       pool
@@ -253,7 +267,36 @@ function HomeContent() {
   return (
     <div className="space-y-4">
       {pickemInSeason ? (
-        <PickemHero />
+        <>
+          <PickemHero />
+          {activeSideEvents.map((event) => {
+            const lockPassed = event.lock_at ? new Date(event.lock_at).getTime() <= nowMs : false;
+            return (
+              <section key={event.event_id} className="soft-card rounded-[1.5rem] border bg-surface/70 p-5">
+                <div className="text-[11px] uppercase tracking-[0.28em] text-muted">
+                  {lockPassed ? "In progress" : "Open for entries"}
+                </div>
+                <h2 className="mt-1 text-xl font-semibold text-info">{event.name}</h2>
+                <p className="mt-1 text-sm text-muted">
+                  Tier {event.tier}
+                  {!lockPassed && event.lock_at
+                    ? ` · locks ${new Date(event.lock_at).toLocaleString(undefined, {
+                        weekday: "short",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}`
+                    : ""}
+                </p>
+                <Link
+                  href={lockPassed ? `/events/${event.slug}` : `/events/${event.slug}/entry`}
+                  className="mt-4 inline-flex rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-transform active:scale-[0.97]"
+                >
+                  {lockPassed ? "View picks & standings →" : "Make your picks →"}
+                </Link>
+              </section>
+            );
+          })}
+        </>
       ) : featuredEvent ? (
         <section
           className="relative overflow-hidden rounded-[1.75rem] border border-[#1e3a8a]/50 text-white"

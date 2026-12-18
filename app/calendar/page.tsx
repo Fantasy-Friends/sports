@@ -125,7 +125,8 @@ export default async function CalendarPage() {
   // Calendar filter (view only — no rows are deleted):
   //   • the NFL weekly-picks group (this season's core) always stays,
   //   • past singletons stay only if they have a winner to show,
-  //   • future singletons stay only if they're the MLB Playoffs bracket.
+  //   • future singletons stay only if they're the MLB Playoffs bracket,
+  //   • any event that is open for entries, locked or live always shows.
   // Everything else (empty past events, other future one-offs) is hidden.
   const MLB_PLAYOFFS_SLUG = "2026-mlb-playoffs-bracket";
   const now = Date.now();
@@ -135,6 +136,7 @@ export default async function CalendarPage() {
   };
   const visibleEvents = events.filter((ev) => {
     if (ev.group_key === "nfl-weekly-picks") return true;
+    if (ev.status === "open-entry" || ev.status === "locked" || ev.status === "live") return true;
     if (isPast(ev)) return winnersByEvent.has(ev.event_id);
     return ev.slug === MLB_PLAYOFFS_SLUG;
   });
