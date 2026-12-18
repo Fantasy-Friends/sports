@@ -43,10 +43,10 @@ export const CFP_GAMES: CfpGame[] = [
 ];
 
 export const CFP_ROUND_POINTS: Record<CfpRound, number> = {
-  r1: 2,
-  qf: 4,
-  sf: 7,
-  final: 12,
+  r1: 1,
+  qf: 2,
+  sf: 3,
+  final: 4,
 };
 
 export const CFP_ROUND_LABEL: Record<CfpRound, string> = {
