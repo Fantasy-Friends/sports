@@ -28,7 +28,9 @@ export async function GET(
 
     // Hide other players' picks until entries are locked. Before that, only
     // return the caller's own payload (so competitors can't scrape picks).
-    const revealAll = event.status === "locked" || event.status === "live" || event.status === "final";
+    const lockPassed = event.lock_at ? new Date(event.lock_at).getTime() <= Date.now() : false;
+    const revealAll =
+      lockPassed || event.status === "locked" || event.status === "live" || event.status === "final";
     const entries = (data ?? []).map((row) => {
       const r = row as { entrant_id: string; submitted_at: string | null; locked_at: string | null; payload: unknown };
       if (revealAll || r.entrant_id === session.entrant.entrant_id) return r;

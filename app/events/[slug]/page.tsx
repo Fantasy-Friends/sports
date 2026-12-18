@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import BracketNbaBoard from "@/components/events/BracketNbaBoard";
+import BracketCfpPicksGrid from "@/components/events/BracketCfpPicksGrid";
+import type { CfpConfig } from "@/lib/events/cfpBracket";
 import AppShell from "@/components/AppShell";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAuthenticatedEntrant } from "@/lib/draftAuth";
@@ -23,6 +25,10 @@ const TIER_LABEL: Record<number, string> = {
   2: "Tier 2 · 2.5x",
   1: "Tier 1 · 1x",
 };
+
+function hasLockPassed(lockAt: string | null): boolean {
+  return lockAt ? new Date(lockAt).getTime() <= Date.now() : false;
+}
 
 export default async function EventDetailPage({ params }: Props) {
   const { slug } = await params;
@@ -58,9 +64,14 @@ export default async function EventDetailPage({ params }: Props) {
   const nameByEntrant = new Map<string, string>();
   for (const m of members ?? []) nameByEntrant.set(m.entrant_id, m.display_name);
 
-  const showEntry = ["open-entry", "scheduled"].includes(event.status);
+  const lockPassed = hasLockPassed(event.lock_at);
+  const isCfp = event.event_type === "bracket-cfp";
+  const showEntry = ["open-entry", "scheduled"].includes(event.status) && !(isCfp && lockPassed);
   const showLeaderboard = event.status === "final" || event.status === "live" || event.status === "locked";
-  const showProvisional = event.event_type === "bracket-nba" && event.status !== "final";
+  const showProvisional =
+    (event.event_type === "bracket-nba" && event.status !== "final") ||
+    (isCfp && lockPassed && event.status !== "final");
+  const showCfpPicks = isCfp && (lockPassed || ["locked", "live", "final"].includes(event.status));
 
   return (
     <AppShell title={event.name} subtitle={`${TIER_LABEL[event.tier]} · ${handler.label}`}>
@@ -95,6 +106,19 @@ export default async function EventDetailPage({ params }: Props) {
               ? "Golf draft happens in the draft room."
               : handler.kind === "bracket-nba"
                 ? "Fill out your NBA playoff bracket. You can edit any time before the entry deadline."
+                : handler.kind === "bracket-cfp"
+                  ? `Pick all 11 College Football Playoff games. Edit any time until ${
+                      event.lock_at
+                        ? new Date(event.lock_at).toLocaleString("en-US", {
+                            timeZone: "America/Chicago",
+                            weekday: "short",
+                            month: "short",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          }) + " CT"
+                        : "the first kickoff"
+                    } — the first kickoff.`
                 : handler.kind === "horse-draft"
                   ? "Build your $100 stable of 3 horses. Horses with 40-1 or greater odds earn 2x points if they finish in the top 3."
                   : "Entry UI for this event type is not yet implemented."}
@@ -106,7 +130,7 @@ export default async function EventDetailPage({ params }: Props) {
             >
               Open Draft Room →
             </Link>
-          ) : handler.kind === "bracket-nba" ? (
+          ) : handler.kind === "bracket-nba" || handler.kind === "bracket-cfp" ? (
             <Link
               href={`/events/${event.slug}/entry`}
               className="mt-3 inline-flex rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white"
@@ -128,6 +152,19 @@ export default async function EventDetailPage({ params }: Props) {
         <div className="mb-4">
           <BracketNbaBoard
             slug={event.slug}
+            members={(members ?? []).map((m) => ({
+              entrant_id: m.entrant_id,
+              display_name: m.display_name,
+            }))}
+          />
+        </div>
+      ) : null}
+
+      {showCfpPicks ? (
+        <div className="mb-4">
+          <BracketCfpPicksGrid
+            slug={event.slug}
+            config={(event.config ?? {}) as CfpConfig}
             members={(members ?? []).map((m) => ({
               entrant_id: m.entrant_id,
               display_name: m.display_name,

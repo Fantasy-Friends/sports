@@ -1,11 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 import BracketNbaForm from "@/components/events/BracketNbaForm";
+import BracketCfpForm from "@/components/events/BracketCfpForm";
 import AppShell from "@/components/AppShell";
 import DerbySalaryCapForm from "@/components/events/DerbySalaryCapForm";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getEventBySlug, getCurrentSeasonId } from "@/lib/events/resolve";
 import { getAuthenticatedEntrant } from "@/lib/draftAuth";
 import type { NbaBracketPayload } from "@/lib/events/bracketNba";
+import type { CfpBracketPayload, CfpConfig } from "@/lib/events/cfpBracket";
 import type { DerbyEntryPayload } from "@/lib/events/horseDraft";
 
 export const revalidate = 0;
@@ -75,6 +77,7 @@ export default async function EventEntryPage({ params }: Props) {
 
   const renderNbaBracket = event.event_type === "bracket-nba";
   const renderDerby = event.event_type === "horse-draft";
+  const renderCfp = event.event_type === "bracket-cfp";
   const config = (event.config ?? {}) as BracketConfig;
 
   return (
@@ -91,6 +94,13 @@ export default async function EventEntryPage({ params }: Props) {
             west: config.west ?? [],
           }}
           existing={(existing?.payload as NbaBracketPayload | undefined) ?? null}
+          locked={locked}
+        />
+      ) : renderCfp ? (
+        <BracketCfpForm
+          slug={event.slug}
+          config={(event.config ?? {}) as CfpConfig}
+          existing={(existing?.payload as CfpBracketPayload | undefined) ?? null}
           locked={locked}
         />
       ) : renderDerby ? (
