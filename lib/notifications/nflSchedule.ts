@@ -7,11 +7,13 @@ import { pushNflPickReminder, pushNflWeekResults } from "./pushTemplates";
 
 // NFL Pick'em notifications, driven by /api/cron/notify (every 5 min).
 //
-//   1. 30 min before the first Thursday game  → reminder to anyone with an
-//      unpicked Thursday game
-//   2. 30 min before the first Sat/Sun game   → reminder to anyone with an
-//      unpicked Sat/Sun game
-//   3. Once every game of the week is final   → weekly winner + top 3 to all
+//   1. 30 min before each game day's first kickoff → reminder to anyone with
+//      an unpicked game THAT day. One slot per calendar day (Chicago), so
+//      Thursday, a Christmas-Friday or Saturday slate, Sunday and Monday each
+//      get their own reminder. (It used to be Thursday + "Sat/Sun" only:
+//      Friday/Wednesday games got nothing, and a week with Saturday games got
+//      one reminder on Saturday and none before Sunday's slate.)
+//   2. Once every game of the week is final   → weekly winner + top 3 to all
 //      (in practice: right after Monday Night Football ends)
 //
 // "Anyone" = entrants who have made at least one pick this season, so people
@@ -27,11 +29,14 @@ const REMINDER_WINDOW_OPEN_MS = REMINDER_LEAD_MS + 60_000;
 const RESULTS_MAX_AGE_MS = 18 * 60 * 60_000;
 
 export type ReminderSlot = {
-  slot: "thursday" | "weekend";
+  /** Chicago calendar date of the slate, e.g. "2026-12-25" — the dedupe key. */
+  slot: string;
   label: string;
   kickoffMs: number;
   games: NflGame[];
 };
+
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function chicagoDow(ms: number): number {
   const wd = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", weekday: "short" }).format(
@@ -40,34 +45,36 @@ function chicagoDow(ms: number): number {
   return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(wd);
 }
 
-/** The week's reminder slots: Thursday's game(s) and the Sat/Sun slate. */
+// "2026-12-25" in Chicago time — en-CA formats dates as YYYY-MM-DD.
+function chicagoDate(ms: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date(ms));
+}
+
+/** One reminder slot per game day, earliest first. */
 export function reminderSlots(games: NflGame[]): ReminderSlot[] {
-  const withMs = games.map((g) => ({ g, ms: new Date(g.kickoff).getTime() }));
-  const thursday = withMs.filter((x) => chicagoDow(x.ms) === 4);
-  const weekend = withMs.filter((x) => {
-    const d = chicagoDow(x.ms);
-    return d === 6 || d === 0;
-  });
+  const byDay = new Map<string, Array<{ g: NflGame; ms: number }>>();
+  for (const g of games) {
+    const ms = new Date(g.kickoff).getTime();
+    if (!Number.isFinite(ms)) continue;
+    const day = chicagoDate(ms);
+    const list = byDay.get(day) ?? [];
+    list.push({ g, ms });
+    byDay.set(day, list);
+  }
 
   const slots: ReminderSlot[] = [];
-  if (thursday.length > 0) {
-    slots.push({
-      slot: "thursday",
-      label: thursday.length === 1 ? "TNF" : "Thursday's games",
-      kickoffMs: Math.min(...thursday.map((x) => x.ms)),
-      games: thursday.map((x) => x.g),
-    });
+  for (const [day, list] of byDay) {
+    const kickoffMs = Math.min(...list.map((x) => x.ms));
+    const dow = chicagoDow(kickoffMs);
+    const label =
+      list.length === 1 && dow === 4
+        ? "TNF"
+        : list.length === 1 && dow === 1
+          ? "MNF"
+          : `${DAY_NAMES[dow]}'s ${list.length === 1 ? "game" : "games"}`;
+    slots.push({ slot: day, label, kickoffMs, games: list.map((x) => x.g) });
   }
-  if (weekend.length > 0) {
-    const first = Math.min(...weekend.map((x) => x.ms));
-    slots.push({
-      slot: "weekend",
-      label: chicagoDow(first) === 6 ? "Saturday's games" : "Sunday's games",
-      kickoffMs: first,
-      games: weekend.map((x) => x.g),
-    });
-  }
-  return slots;
+  return slots.sort((a, b) => a.kickoffMs - b.kickoffMs);
 }
 
 export function isReminderDue(slot: ReminderSlot, nowMs: number) {

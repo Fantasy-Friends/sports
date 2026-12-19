@@ -72,8 +72,8 @@ export function pushTest(name: string): RenderedPush {
 
 export function pushNflPickReminder(opts: {
   week: number;
-  slot: "thursday" | "weekend";
-  slotLabel: string; // e.g. "TNF" or "Sunday's games"
+  slot: string; // the slate's Chicago date, e.g. "2026-12-25"
+  slotLabel: string; // e.g. "TNF", "Friday's games", "Sunday's games"
   unpicked: number;
   matchup?: string; // e.g. "DAL @ PHI" when it's a single game
 }): RenderedPush {

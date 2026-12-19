@@ -54,16 +54,52 @@ export function isPushConfigured() {
 // Give up on a subscription after this many consecutive non-expiry failures.
 const MAX_FAILURES = 5;
 
+const normName = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
+
+// Every entrant row that is the same human as `entrantId`, matched by name —
+// the identity rule Pick'em already uses to file picks (canonicalEntrantId
+// matches the signed-in name to a season member). Without this, picks land on
+// the season-member row while a phone is registered under whichever pool
+// entrant was signed in on it; if those rows don't share a person_key or
+// Google email, every reminder finds "no devices" — while the Settings test
+// button, which pushes to the signed-in row, works fine. Name collisions
+// between two different people would merge them here exactly as they already
+// would for picks.
+async function sameNameEntrantIds(entrantId: string, entrantName: string | null): Promise<string[]> {
+  const names = new Set<string>();
+  if (entrantName) names.add(normName(entrantName));
+  const { data: memberships } = await supabaseAdmin
+    .from("season_members")
+    .select("display_name")
+    .eq("entrant_id", entrantId);
+  for (const m of (memberships ?? []) as Array<{ display_name: string | null }>) {
+    if (m.display_name) names.add(normName(m.display_name));
+  }
+  names.delete("");
+  if (names.size === 0) return [entrantId];
+
+  // The entrants table is tiny (one row per person per pool), so filtering in
+  // memory beats an ilike whose wildcards a name could accidentally contain.
+  const { data: all } = await supabaseAdmin.from("draft_entrants").select("entrant_id, entrant_name");
+  const ids = new Set([entrantId]);
+  for (const e of (all ?? []) as Array<{ entrant_id: string; entrant_name: string | null }>) {
+    if (names.has(normName(e.entrant_name))) ids.add(e.entrant_id);
+  }
+  return [...ids];
+}
+
 async function loadSubscriptionsForEntrant(entrantId: string): Promise<SubscriptionRow[]> {
   const { data: entrant } = await supabaseAdmin
     .from("draft_entrants")
-    .select("person_key, google_email")
+    .select("entrant_name, person_key, google_email")
     .eq("entrant_id", entrantId)
-    .maybeSingle<{ person_key: string | null; google_email: string | null }>();
+    .maybeSingle<{ entrant_name: string | null; person_key: string | null; google_email: string | null }>();
+
+  const sameHuman = await sameNameEntrantIds(entrantId, entrant?.entrant_name ?? null);
 
   const cols = "subscription_id, endpoint, p256dh, auth, failure_count";
   const queries = [
-    supabaseAdmin.from("push_subscriptions").select(cols).eq("entrant_id", entrantId),
+    supabaseAdmin.from("push_subscriptions").select(cols).in("entrant_id", sameHuman),
   ];
   if (entrant?.person_key) {
     queries.push(

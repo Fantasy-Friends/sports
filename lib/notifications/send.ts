@@ -142,6 +142,19 @@ export async function sendNotification(args: {
       const r = await sendPushToEntrant(entrantId, push);
       if ("skipped" in r) {
         result.push = { skipped: r.skipped === "no_subscriptions" ? "no_device" : "not_configured" };
+        // Record the miss. A push that never left used to leave no trace, so
+        // "I never got it" couldn't be told apart from "it was never sent".
+        await supabaseAdmin.from("notification_log").insert({
+          entrant_id: entrantId,
+          channel: "push",
+          kind,
+          subject: push.title,
+          payload: { url: push.url, skipped: r.skipped },
+          error:
+            r.skipped === "no_subscriptions"
+              ? "no_device: no push subscription found for this person"
+              : "not_configured: VAPID keys missing on the server",
+        });
       } else {
         await supabaseAdmin.from("notification_log").insert({
           entrant_id: entrantId,
